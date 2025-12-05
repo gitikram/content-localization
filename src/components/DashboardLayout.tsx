@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,7 @@ const navigation = [
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { session, signOut } = useAuth();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -92,7 +94,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Button
             onClick={async () => {
               await signOut();
-              window.location.href = '/login';
+              try {
+                const { toast } = await import('sonner');
+                toast.success('Logged out');
+              } catch {}
+              router.replace('/login');
             }}
             variant="outline"
             className="w-full justify-start overflow-hidden whitespace-nowrap px-4"

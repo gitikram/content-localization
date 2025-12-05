@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Globe, Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
@@ -29,11 +30,14 @@ export default function LoginForm() {
 
             if (error) {
                 setError(error.message || 'Failed to sign in. Please check your credentials.');
+                toast.error(error.message || 'Failed to sign in');
             } else {
+                toast.success('Signed in successfully');
                 router.push('/dashboard');
             }
         } catch (err) {
             setError('An unexpected error occurred. Please try again.');
+            toast.error('Unexpected error during sign in');
             console.error('Login error:', err);
         } finally {
             setLoading(false);

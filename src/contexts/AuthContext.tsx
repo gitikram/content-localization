@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, ReactNode, useRef } from "react";
 import type { Session, SupabaseClient, User } from "@supabase/supabase-js";
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs";
 
@@ -34,47 +34,77 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<"user" | "admin" | null>(null);
   const [loading, setLoading] = useState(true);
+  const logoutTimerRef = useRef<number | null>(null);
+
+  const clearAutoLogout = () => {
+    if (logoutTimerRef.current) {
+      window.clearTimeout(logoutTimerRef.current);
+      logoutTimerRef.current = null;
+    }
+  };
+
+  const scheduleAutoLogout = (sess: Session) => {
+    clearAutoLogout();
+    const expMs = sess.expires_at ? sess.expires_at * 1000 : Date.now() + 60 * 60 * 1000;
+    const delay = Math.max(0, expMs - Date.now());
+    logoutTimerRef.current = window.setTimeout(async () => {
+      try {
+        await supabase.auth.signOut();
+      } finally {
+        setSession(null);
+        setUser(null);
+        setRole(null);
+        window.location.href = '/login';
+      }
+    }, delay);
+  };
 
   useEffect(() => {
     // Initialize session and derive role from profile using RLS-safe queries
     const load = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      setSession(session ?? null);
-      setUser(session?.user ?? null);
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        setSession(session ?? null);
+        setUser(session?.user ?? null);
 
-      if (session?.user) {
-        const { data: profile } = await supabase
-          .from("user_profiles")
-          .select("role")
-          .eq("id", session.user.id)
-          .single();
-        setRole((profile?.role as any) ?? "user");
-      } else {
+        if (session?.user) {
+          const meta = session.user.user_metadata as any;
+          setRole(meta?.role ?? "user");
+          scheduleAutoLogout(session);
+        } else {
+          setRole(null);
+          clearAutoLogout();
+        }
+      } catch {
+        setSession(null);
+        setUser(null);
         setRole(null);
+        clearAutoLogout();
+      } finally {
+        setLoading(false);
       }
-
-      setLoading(false);
     };
 
     load();
 
     // Keep session in sync and re-fetch role on changes
     const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      setSession(session ?? null);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        const { data: profile } = await supabase
-          .from("user_profiles")
-          .select("role")
-          .eq("id", session.user.id)
-          .single();
-        setRole((profile?.role as any) ?? "user");
-      } else {
-        setRole(null);
+      try {
+        setSession(session ?? null);
+        setUser(session?.user ?? null);
+        if (session?.user) {
+          const meta = session.user.user_metadata as any;
+          setRole(meta?.role ?? "user");
+          scheduleAutoLogout(session);
+        } else {
+          setRole(null);
+          clearAutoLogout();
+        }
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => {
@@ -84,7 +114,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const signIn = async (email: string, password: string) => {
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error, data } = await supabase.auth.signInWithPassword({ email, password });
+      if (!error && data.session) {
+        scheduleAutoLogout(data.session);
+      }
       return { error: error ?? null };
     } catch (e) {
       return { error: e as Error };
@@ -99,7 +132,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         options: {
           // Send verification email; after confirmation, redirect user to login
           emailRedirectTo: `${window.location.origin}/login`,
-          data: fullName ? { full_name: fullName } : undefined,
+          data: fullName ? { full_name: fullName, role: 'user' } : { role: 'user' },
         },
       });
       return { error: error ?? null, data: { user: data.user } };
@@ -114,6 +147,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setSession(null);
       setUser(null);
       setRole(null);
+      clearAutoLogout();
     } catch (e) {
       console.error("Error signing out:", e);
     }

@@ -12,6 +12,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Menu, X, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -28,6 +30,9 @@ const navItems = [
 export default function Header() {
     // State for mobile menu toggle
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    // Auth state to switch CTA buttons
+    const { isAuthenticated } = useAuth();
+    const router = useRouter();
 
     return (
         // Sticky header with backdrop blur
@@ -56,21 +61,32 @@ export default function Header() {
                         ))}
                     </div>
 
-                    {/* Desktop CTA Buttons */}
+                    {/* Desktop CTA Buttons - show Dashboard if logged in, else Login/Register */}
                     <div className="hidden md:flex items-center gap-3">
-                        <Link href="/login">
+                        {isAuthenticated ? (
                             <Button
-                                variant="ghost"
-                                className="text-gray-700 hover:text-purple-600 hover:bg-purple-50"
+                                className="bg-purple-600 hover:bg-purple-700 text-white shadow-sm"
+                                onClick={() => router.push('/dashboard')}
                             >
-                                Log in
+                                Dashboard
                             </Button>
-                        </Link>
-                        <Link href="/register">
-                            <Button className="bg-purple-600 hover:bg-purple-700 text-white shadow-sm">
-                                Get Started
-                            </Button>
-                        </Link>
+                        ) : (
+                            <>
+                                <Link href="/login">
+                                    <Button
+                                        variant="ghost"
+                                        className="text-gray-700 hover:text-purple-600 hover:bg-purple-50"
+                                    >
+                                        Log in
+                                    </Button>
+                                </Link>
+                                <Link href="/register">
+                                    <Button className="bg-purple-600 hover:bg-purple-700 text-white shadow-sm">
+                                        Get Started
+                                    </Button>
+                                </Link>
+                            </>
+                        )}
                     </div>
 
                     {/* Mobile Menu Button */}
@@ -101,23 +117,37 @@ export default function Header() {
                                 </a>
                             ))}
                             <div className="pt-3 border-t border-gray-200 flex flex-col gap-2">
-                                <Link href="/login">
-                                    <Button
-                                        variant="ghost"
-                                        className="w-full text-gray-700 hover:text-purple-600 hover:bg-purple-50"
-                                        onClick={() => setMobileMenuOpen(false)}
-                                    >
-                                        Log in
-                                    </Button>
-                                </Link>
-                                <Link href="/register">
+                                {isAuthenticated ? (
                                     <Button
                                         className="w-full bg-purple-600 hover:bg-purple-700 text-white"
-                                        onClick={() => setMobileMenuOpen(false)}
+                                        onClick={() => {
+                                            setMobileMenuOpen(false);
+                                            router.push('/dashboard');
+                                        }}
                                     >
-                                        Get Started
+                                        Dashboard
                                     </Button>
-                                </Link>
+                                ) : (
+                                    <>
+                                        <Link href="/login">
+                                            <Button
+                                                variant="ghost"
+                                                className="w-full text-gray-700 hover:text-purple-600 hover:bg-purple-50"
+                                                onClick={() => setMobileMenuOpen(false)}
+                                            >
+                                                Log in
+                                            </Button>
+                                        </Link>
+                                        <Link href="/register">
+                                            <Button
+                                                className="w-full bg-purple-600 hover:bg-purple-700 text-white"
+                                                onClick={() => setMobileMenuOpen(false)}
+                                            >
+                                                Get Started
+                                            </Button>
+                                        </Link>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </div>

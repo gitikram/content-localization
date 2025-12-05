@@ -80,3 +80,6 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+// Mark this route as dynamic due to usage of request headers for auth
+export const dynamic = 'force-dynamic';

@@ -26,22 +26,24 @@ export async function middleware(req: NextRequest) {
 
   // Role-based guard example (only admins on /dashboard/admin)
   if (pathname.startsWith('/dashboard/admin') && session?.user) {
-    // Fetch the role from RLS-protected profile table
-    const { data: profile } = await supabase
-      .from('user_profiles')
-      .select('role')
-      .eq('id', session.user.id)
-      .single();
-    if (profile?.role !== 'admin') {
+    const role = (session.user.user_metadata as any)?.role ?? 'user';
+    if (role !== 'admin') {
       const redirectUrl = req.nextUrl.clone();
       redirectUrl.pathname = '/dashboard';
       return NextResponse.redirect(redirectUrl);
     }
   }
 
+  // If user visits /login while already authenticated, redirect to dashboard (SSR-safe)
+  if (pathname === '/login' && session?.user) {
+    const redirectUrl = req.nextUrl.clone();
+    redirectUrl.pathname = '/dashboard';
+    return NextResponse.redirect(redirectUrl);
+  }
+
   return res;
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*'],
+  matcher: ['/dashboard/:path*', '/login'],
 };
